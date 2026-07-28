@@ -1,40 +1,46 @@
 // Todas as peças do guarda-roupa da viagem.
-// Pra adicionar uma peça nova: coloque a foto em assets/<categoria>/ e adicione uma linha aqui.
+// Pra adicionar uma peça nova: coloque a foto (com fundo, .jpg) em assets/<categoria>/,
+// gere a versão recortada em assets_cutout/<categoria>/ (fundo transparente) e adicione uma linha aqui.
 
 const CALCAS = [
-  { id: "jeans-claro", nome: "Jeans azul claro", img: "assets/calcas/jeans-claro.jpg" },
-  { id: "caqui", nome: "Calça caqui/bege", img: "assets/calcas/caqui.jpg" },
-  { id: "jeans-cinza", nome: "Jeans cinza", img: "assets/calcas/jeans-cinza.jpg" },
+  { id: "jeans-claro", nome: "Jeans azul claro", img: "assets_cutout/calcas/jeans-claro.png" },
+  { id: "caqui", nome: "Calça caqui/bege", img: "assets_cutout/calcas/caqui.png" },
+  { id: "jeans-cinza", nome: "Jeans cinza", img: "assets_cutout/calcas/jeans-cinza.png" },
 ];
 
+// "branco" tem 3 unidades reais na mala -> pode repetir à vontade nas sugestões.
+// as outras têm 1 unidade cada -> o gerador tenta não repetir elas.
 const CAMISETAS = [
-  { id: "marrom", nome: "Camiseta marrom", img: "assets/camisetas/marrom.jpg" },
-  { id: "oliva", nome: "Camiseta verde-oliva", img: "assets/camisetas/oliva.jpg" },
-  { id: "branco", nome: "Camiseta branca", img: "assets/camisetas/branco.jpg" },
-  { id: "preto", nome: "Camiseta preta", img: "assets/camisetas/preto.jpg" },
+  { id: "marrom", nome: "Camiseta marrom", img: "assets_cutout/camisetas/marrom.png", unidades: 1 },
+  { id: "oliva", nome: "Camiseta verde-oliva", img: "assets_cutout/camisetas/oliva.png", unidades: 1 },
+  { id: "branco", nome: "Camiseta branca", img: "assets_cutout/camisetas/branco.png", unidades: 3 },
+  { id: "preto", nome: "Camiseta preta", img: "assets_cutout/camisetas/preto.png", unidades: 1 },
 ];
 
 const REGATAS = [
-  { id: "branco", nome: "Regata branca", img: "assets/regatas/branco.jpg" },
-  { id: "preto", nome: "Regata preta", img: "assets/regatas/preto.jpg" },
-  { id: "camel", nome: "Regata camel", img: "assets/regatas/camel.jpg" },
-  { id: "cinza", nome: "Regata cinza", img: "assets/regatas/cinza.jpg" },
+  { id: "branco", nome: "Regata branca", img: "assets_cutout/regatas/branco.png" },
+  { id: "preto", nome: "Regata preta", img: "assets_cutout/regatas/preto.png" },
+  { id: "camel", nome: "Regata camel", img: "assets_cutout/regatas/camel.png" },
+  { id: "cinza", nome: "Regata cinza", img: "assets_cutout/regatas/cinza.png" },
 ];
 
-// camisas = as "sobreposições" boxy que se vestem por cima da camiseta/regata
+// camisas boxy = as "sobreposições" que se vestem abertas por cima da camiseta/regata.
+// São 5 peças únicas — a ideia é usar as 5 ao longo da viagem, não deixar nenhuma de fora.
+// Nota: assumi que a listrada de manga curta é a de algodão e a de manga longa é a jeans/chambray —
+// se estiver trocado, é só inverter os nomes aqui.
 const CAMISAS = [
-  { id: "linho-creme", nome: "Linho creme, manga curta", img: "assets/camisas/linho-creme.jpg", modesto: true },
-  { id: "listrada-curta", nome: "Listrada azul, manga curta", img: "assets/camisas/listrada-curta.jpg", modesto: false },
-  { id: "listrada-longa", nome: "Listrada azul, manga longa", img: "assets/camisas/listrada-longa.jpg", modesto: true },
-  { id: "oliva-longa", nome: "Verde-oliva, manga longa", img: "assets/camisas/oliva-longa.jpg", modesto: true },
-  { id: "terracota", nome: "Terracota (linho), manga curta", img: "assets/camisas/terracota.jpg", modesto: false },
+  { id: "linho-creme", nome: "Linho creme, manga curta", img: "assets_cutout/camisas/linho-creme.png", modesto: true },
+  { id: "listrada-curta", nome: "Listrada de algodão, manga curta", img: "assets_cutout/camisas/listrada-curta.png", modesto: false },
+  { id: "listrada-longa", nome: "Listrada jeans (chambray), manga longa", img: "assets_cutout/camisas/listrada-longa.png", modesto: true },
+  { id: "oliva-longa", nome: "Verde-oliva, manga longa", img: "assets_cutout/camisas/oliva-longa.png", modesto: true },
+  { id: "terracota", nome: "Terracota (linho), manga curta", img: "assets_cutout/camisas/terracota.png", modesto: false },
 ];
 
-const TENIS = { nome: "New Balance branco/marinho", img: "assets/tenis/new-balance.jpg" };
+const TENIS = { nome: "New Balance branco/marinho", img: "assets_cutout/tenis/new-balance.png" };
 
 // O roteiro oficial da viagem (1-7 de agosto). "tipo" define o quão discreto o look precisa ser:
 // - modesto: reuniões oficiais, memoriais, lugares religiosos -> sempre com camisa por cima, mangas cobrindo
-// - quente: dia de calor/atividade ao ar livre -> regata liberada, camisa por cima é opcional
+// - quente: dia de calor/atividade ao ar livre -> regata liberada
 // - casual: dia livre/chegada/partida -> qualquer combinação serve
 // - misto: parte do dia é oficial, parte é livre
 const ROTEIRO = [

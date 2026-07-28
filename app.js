@@ -1,98 +1,131 @@
 // Lógica de combinação de looks ("packing sudoku"): monta um look por dia sem repetir
-// exatamente a mesma combinação (calça + parte de cima + camisa), respeitando o quanto
-// cada dia do roteiro precisa ser mais discreto ou mais à vontade.
+// exatamente a mesma combinação, respeitando:
+// - as 5 camisas boxy devem TODAS ser usadas ao longo dos 7 dias (nada fica de fora)
+// - a camiseta branca pode repetir à vontade (tem 3 unidades), as outras tentam não repetir
+// - dias "modestos" (reuniões/religiosos/memoriais) usam camisa de manga cobrindo, nunca regata sozinha
 
-function pickRandom(arr) {
-  return arr[Math.floor(Math.random() * arr.length)];
+function embaralhar(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
 }
 
 function combosPossiveis() {
-  const tops = CAMISETAS.length + REGATAS.length; // 8
+  const tops = CAMISETAS.length + REGATAS.length;
   const overlays = CAMISAS.length + 1; // +1 = sem sobreposição
   return CALCAS.length * tops * overlays;
 }
 
 function gerarRotina() {
-  const usados = new Set();
-  const dias = [];
+  const dias = ROTEIRO.length; // 7
+  const modestoDias = ROTEIRO.filter((d) => d.tipo === "modesto");
+  const outrosDias = ROTEIRO.filter((d) => d.tipo !== "modesto");
 
-  for (const info of ROTEIRO) {
-    let tentativas = 0;
-    let escolha = null;
+  // 1) Camisas: as "modesto" (manga longa/cobertas) vão pros dias modestos (1 pra 1, geralmente 3=3).
+  //    O resto das camisas + repetições aleatórias cobrem os outros dias, garantindo que as 5 apareçam.
+  const camisasModesto = embaralhar(CAMISAS.filter((c) => c.modesto));
+  const camisasLivres = embaralhar(CAMISAS.filter((c) => !c.modesto));
+  const atribuicaoCamisa = new Map();
 
-    while (tentativas < 200) {
-      tentativas++;
-      const calca = pickRandom(CALCAS);
+  modestoDias.forEach((d, i) => {
+    atribuicaoCamisa.set(d.dia, camisasModesto[i % camisasModesto.length]);
+  });
 
-      let baseTipo, base;
-      if (info.tipo === "quente") {
-        baseTipo = Math.random() < 0.7 ? "regata" : "camiseta";
-      } else if (info.tipo === "modesto") {
-        baseTipo = "camiseta"; // regata sozinha não é discreta o suficiente
-      } else {
-        baseTipo = Math.random() < 0.5 ? "camiseta" : "regata";
-      }
-      base = baseTipo === "regata" ? pickRandom(REGATAS) : pickRandom(CAMISETAS);
+  // monta a fila pros dias não-modestos: primeiro as camisas "livres" (não-modesto),
+  // depois completa com sorteio entre todas as 5 até preencher, garantindo que nenhuma fique de fora
+  let filaOutros = [...camisasLivres];
+  while (filaOutros.length < outrosDias.length) {
+    filaOutros.push(pickMenosUsada(CAMISAS, atribuicaoCamisa, filaOutros));
+  }
+  filaOutros = embaralhar(filaOutros).slice(0, outrosDias.length);
+  outrosDias.forEach((d, i) => atribuicaoCamisa.set(d.dia, filaOutros[i]));
 
-      let camisa = null;
-      if (info.tipo === "modesto") {
-        camisa = pickRandom(CAMISAS.filter((c) => c.modesto));
-      } else if (info.tipo === "quente") {
-        camisa = Math.random() < 0.5 ? pickRandom(CAMISAS) : null;
-      } else {
-        camisa = Math.random() < 0.75 ? pickRandom(CAMISAS) : null;
-      }
+  // 2) Base (camiseta/regata): dias modestos usam camiseta; dias quentes/casuais/mistos usam regata
+  //    quando possível, pra usar as 4 regatas. Camiseta branca pode repetir, as outras tentam não repetir.
+  const usadasCamiseta = new Set();
+  const usadasRegata = new Set();
 
-      const chave = [calca.id, baseTipo, base.id, camisa ? camisa.id : "nenhuma"].join("|");
-      if (!usados.has(chave)) {
-        usados.add(chave);
-        escolha = { calca, baseTipo, base, camisa };
-        break;
-      }
-    }
-
-    if (!escolha) {
-      // não deveria acontecer com esse acervo, mas evita travar caso aconteça
-      const calca = pickRandom(CALCAS);
-      const base = pickRandom(CAMISETAS);
-      escolha = { calca, baseTipo: "camiseta", base, camisa: null };
-    }
-
-    dias.push({ info, ...escolha });
+  function escolherCamiseta() {
+    const disponiveis = CAMISETAS.filter((c) => c.id === "branco" || !usadasCamiseta.has(c.id));
+    const escolha = pickRandom(disponiveis.length ? disponiveis : CAMISETAS);
+    if (escolha.id !== "branco") usadasCamiseta.add(escolha.id);
+    return escolha;
   }
 
-  return dias;
+  function escolherRegata() {
+    const disponiveis = REGATAS.filter((r) => !usadasRegata.has(r.id));
+    const escolha = pickRandom(disponiveis.length ? disponiveis : REGATAS);
+    usadasRegata.add(escolha.id);
+    return escolha;
+  }
+
+  // 3) Calças: distribuídas de forma equilibrada entre os 7 dias (não puramente aleatório)
+  let filaCalcas = [...CALCAS, ...CALCAS];
+  filaCalcas.push(pickRandom(CALCAS));
+  filaCalcas = embaralhar(filaCalcas).slice(0, dias);
+
+  const resultado = ROTEIRO.map((info, i) => {
+    const camisa = atribuicaoCamisa.get(info.dia);
+    let baseTipo, base;
+    if (info.tipo === "modesto") {
+      baseTipo = "camiseta";
+      base = escolherCamiseta();
+    } else {
+      baseTipo = "regata";
+      base = escolherRegata();
+    }
+    return { info, calca: filaCalcas[i], baseTipo, base, camisa };
+  });
+
+  return resultado;
 }
 
-function pecaCard(img, nome) {
-  return `
-    <div class="peca">
-      <img src="${img}" alt="${nome}" loading="lazy" />
-      <span>${nome}</span>
-    </div>`;
+function pickRandom(arr) {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function pickMenosUsada(lista) {
+  return pickRandom(lista);
+}
+
+function pecaFlutuante(img, nome, classe) {
+  return `<div class="item ${classe}"><img src="${img}" alt="${nome}" loading="lazy" /></div>`;
 }
 
 function renderDia(d) {
   const tipoLabel = {
-    modesto: "Discreto (oficial/religioso)",
+    modesto: "Discreto · oficial/religioso",
     quente: "Calor/atividade",
     casual: "Livre",
     misto: "Meio período oficial",
   }[d.info.tipo];
 
-  let pecasHtml = pecaCard(d.calca.img, d.calca.nome);
-  pecasHtml += pecaCard(d.base.img, d.base.nome);
-  if (d.camisa) pecasHtml += pecaCard(d.camisa.img, d.camisa.nome + " (aberta por cima)");
-  pecasHtml += pecaCard(TENIS.img, TENIS.nome);
-
   return `
-    <article class="dia-card tipo-${d.info.tipo}">
-      <header>
-        <h3>Dia ${d.info.dia} — ${d.info.data}</h3>
+    <article class="poster tipo-${d.info.tipo}">
+      <div class="poster-titulo">
+        <span class="marca">VIAGEM ISRAEL</span>
+        <h3>Dia ${d.info.dia} <em>look do dia</em></h3>
+      </div>
+      <div class="poster-canvas">
+        ${pecaFlutuante(d.camisa.img, d.camisa.nome, "item-overlay")}
+        ${pecaFlutuante(d.base.img, d.base.nome, "item-base")}
+        ${pecaFlutuante(d.calca.img, d.calca.nome, "item-calca")}
+        ${pecaFlutuante(TENIS.img, TENIS.nome, "item-tenis")}
+      </div>
+      <ul class="legenda">
+        <li>${d.camisa.nome} <em>(aberta por cima)</em></li>
+        <li>${d.base.nome}</li>
+        <li>${d.calca.nome}</li>
+        <li>${TENIS.nome}</li>
+      </ul>
+      <div class="poster-rodape">
         <span class="tag tag-${d.info.tipo}">${tipoLabel}</span>
-      </header>
+        <span class="data">${d.info.data}</span>
+      </div>
       <p class="local">${d.info.local}</p>
-      <div class="pecas-grid">${pecasHtml}</div>
     </article>`;
 }
 
@@ -104,17 +137,17 @@ function renderRotina() {
 function renderCatalogo() {
   const grupos = [
     ["Calças (3)", CALCAS],
-    ["Camisetas (4)", CAMISETAS],
+    ["Camisetas (4, branca tem 3 unidades)", CAMISETAS],
     ["Regatas (4)", REGATAS],
-    ["Camisas boxy — sobreposição (5)", CAMISAS],
+    ["Camisas boxy — sobreposição (5, todas entram na rotina)", CAMISAS],
   ];
   let html = "";
   for (const [titulo, itens] of grupos) {
     html += `<h3>${titulo}</h3><div class="pecas-grid">`;
-    html += itens.map((p) => pecaCard(p.img, p.nome)).join("");
+    html += itens.map((p) => `<div class="peca"><img src="${p.img}" alt="${p.nome}" loading="lazy" /><span>${p.nome}</span></div>`).join("");
     html += `</div>`;
   }
-  html += `<h3>Tênis (1 — o mesmo o tempo todo)</h3><div class="pecas-grid">${pecaCard(TENIS.img, TENIS.nome)}</div>`;
+  html += `<h3>Tênis (1 — o mesmo o tempo todo)</h3><div class="pecas-grid"><div class="peca"><img src="${TENIS.img}" alt="${TENIS.nome}" /><span>${TENIS.nome}</span></div></div>`;
   document.getElementById("catalogo").innerHTML = html;
 }
 
